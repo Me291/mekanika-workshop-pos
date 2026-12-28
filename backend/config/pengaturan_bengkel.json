@@ -1,0 +1,21 @@
+{
+    "nama_bengkel": "Mekanika Motor",
+    "tagline": "Servis Rutin, Injeksi & CVT Transparan",
+    "telepon": "0812-0000-0000",
+    "whatsapp_cs": "6281200000000",
+    "email": "halo@mekanika.local",
+    "alamat": "Jl. Bengkel No. 1, Jakarta",
+    "jam_buka": "09:00",
+    "jam_tutup": "17:30",
+    "kuota_harian": 25,
+    "slot_durasi_menit": 45,
+    "ppn_persen": 0,
+    "biaya_admin_nota": 0,
+    "catatan_nota": "Terima kasih telah mempercayakan perawatan motor Anda di Mekanika.",
+    "interval_servis_bulan": 3,
+    "interval_oli_km": 2500,
+    "auto_notif_booking": 1,
+    "wajib_konfirmasi_biaya": 1,
+    "updated_at": "2026-12-28 12:49:22",
+    "updated_by": "Admin Mekanika"
+}
