@@ -6,7 +6,7 @@ if (session_status() === PHP_SESSION_NONE) {
 
 date_default_timezone_set('Asia/Jakarta');
 
-require_once __DIR__ . '/database.php';
+require_once __DIR__ . '/../shared/database.php';
 
 $loginPage    = '../../frontend/admin/login.php';
 $baseRedirect = '../../frontend/admin/booking.php';

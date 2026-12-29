@@ -1,5 +1,5 @@
 <?php
-// frontend/user/login.php: tampilan masuk pelanggan. Proses data ada di ../../backend/auth.php.
+// frontend/user/login.php: tampilan masuk pelanggan. Proses data ada di ../../backend/config/auth.php.
 session_start();
 if (empty($_SESSION['csrf'])) {
   $_SESSION['csrf'] = bin2hex(random_bytes(32));
@@ -14,7 +14,7 @@ $pesan = [
 $kode  = $_GET['error'] ?? '';
 $error = is_string($kode) ? ($pesan[$kode] ?? '') : '';
 
-// Ambil notifikasi pop-up gaya Android (flash message sekali tampil)
+// Ambil notifikasi pop-up (flash message sekali tampil)
 $notif = $_SESSION['notif_android'] ?? null;
 unset($_SESSION['notif_android']);
 ?>
@@ -26,474 +26,275 @@ unset($_SESSION['notif_android']);
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Masuk: Mekanika</title>
   <meta name="description" content="Masuk ke akun pelanggan Mekanika.">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    // Sinkronisasi tema dengan beranda sebelum render
+    (() => {
+      try {
+        const saved = localStorage.getItem('mekanika-theme');
+        const prefersDark = matchMedia('(prefers-color-scheme: dark)').matches;
+        const theme = saved === 'dark' || saved === 'light' ? saved : (prefersDark ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+      document.documentElement.classList.add('js');
+    })();
+  </script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
       theme: {
+        screens: {
+          sm: '640px',
+          md: '768px',
+          lg: '1024px',
+          xl: '1280px',
+        },
         extend: {
-          colors: Object.fromEntries(['canvas', 'surface', 'ink', 'ink-soft', 'muted', 'line', 'accent', 'accent-hover'].map(n => [n, `var(--${n})`])),
+          colors: {
+            primary: 'var(--primary)',
+            'primary-hover': 'var(--primary-hover)',
+            secondary: 'var(--secondary)',
+            success: 'var(--success)',
+            purple: 'var(--purple)',
+            warning: 'var(--warning)',
+            danger: 'var(--danger)',
+            canvas: 'var(--surface-base)',
+            surface: 'var(--surface-card)',
+            subtle: 'var(--surface-subtle)',
+            ink: 'var(--text-primary)',
+            'ink-secondary': 'var(--text-secondary)',
+            muted: 'var(--text-muted)',
+            line: 'var(--border-subtle)',
+            'line-strong': 'var(--border-strong)',
+          },
           fontFamily: {
-            display: ['var(--font-display)'],
-            sans: ['var(--font-body)']
+            sans: ['Segoe UI', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          borderRadius: {
+            sm: '4px',
+            md: '8px',
+            lg: '12px',
+          },
+          boxShadow: {
+            card: 'var(--shadow-card)',
+            hover: 'var(--shadow-hover)',
           },
         }
       }
     };
   </script>
-  <style>
-    :root {
-      --canvas: #F5F4F0;
-      --surface: #FFFFFF;
-      --ink: #18181B;
-      --ink-soft: #27272A;
-      --muted: #52525B;
-      --line: #E4E4E0;
-      --accent: #C2410C;
-      --accent-hover: #9A3412;
-      --font-display: 'Space Grotesk', system-ui, sans-serif;
-      --font-body: 'Inter', system-ui, sans-serif;
-    }
-
-    html,
-    body {
-      overflow-x: clip;
-    }
-
-    :focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
-
-    .naik {
-      animation: naik .7s cubic-bezier(.2, .8, .2, 1) both;
-      animation-delay: var(--d, 0ms);
-    }
-
-    @keyframes naik {
-      from {
-        opacity: 0;
-        translate: 0 20px;
-      }
-    }
-
-    .layer {
-      translate: var(--px, 0px) var(--py, 0px);
-      transition: translate .3s ease-out;
-    }
-
-    .putar {
-      animation: putar .9s linear infinite;
-    }
-
-    @keyframes putar {
-      to {
-        rotate: 360deg;
-      }
-    }
-
-    .motor {
-      animation: getar .45s ease-in-out infinite alternate;
-    }
-
-    @keyframes getar {
-      to {
-        translate: 0 -2px;
-      }
-    }
-
-    .jalan {
-      animation: jalan .5s linear infinite;
-    }
-
-    @keyframes jalan {
-      to {
-        stroke-dashoffset: 40;
-      }
-    }
-
-    .kota {
-      animation: kota 14s linear infinite;
-    }
-
-    @keyframes kota {
-      to {
-        translate: -320px 0;
-      }
-    }
-
-    .angin {
-      animation: angin .8s ease-in infinite;
-    }
-
-    @keyframes angin {
-      from {
-        translate: 24px 0;
-        opacity: 1;
-      }
-
-      to {
-        translate: -20px 0;
-        opacity: 0;
-      }
-    }
-
-    .pil {
-      animation: pil .45s cubic-bezier(.3, 1.3, .5, 1);
-    }
-
-    @keyframes pil {
-      from {
-        translate: var(--dari) 0;
-      }
-    }
-
-    .goyang {
-      animation: goyang .4s 2;
-    }
-
-    @keyframes goyang {
-      25% {
-        translate: -6px 0;
-      }
-
-      75% {
-        translate: 6px 0;
-      }
-    }
-
-    .masuk-kanan {
-      animation: naik .4s ease both;
-    }
-
-    /* Tiket servis: garis tegas, bayangan solid, sobekan */
-    .tiket {
-      border: 2px solid var(--ink);
-      border-radius: 16px;
-      background: var(--surface);
-      box-shadow: 8px 8px 0 var(--accent);
-    }
-
-    .kepala {
-      background: var(--ink);
-      color: #fff;
-      border-radius: 13px 13px 0 0;
-    }
-
-    .sobek {
-      position: relative;
-      border-top: 2px dashed var(--ink);
-    }
-
-    .sobek::before,
-    .sobek::after {
-      content: '';
-      position: absolute;
-      top: -11px;
-      width: 20px;
-      height: 20px;
-      border-radius: 50%;
-      background: var(--canvas);
-      border: 2px solid var(--ink);
-    }
-
-    .sobek::before {
-      left: -13px;
-      clip-path: inset(0 0 0 50%);
-    }
-
-    .sobek::after {
-      right: -13px;
-      clip-path: inset(0 50% 0 0);
-    }
-
-    .kolom {
-      position: relative;
-      border: 1.5px solid var(--line);
-      border-radius: 10px;
-      transition: border-color .2s, box-shadow .2s, translate .2s;
-    }
-
-    .kolom:hover {
-      border-color: var(--muted);
-    }
-
-    .kolom:focus-within {
-      border-color: var(--ink);
-      box-shadow: 3px 3px 0 var(--ink);
-      translate: -2px -2px;
-    }
-
-    .kolom:has(input:user-valid) {
-      border-color: var(--ink);
-    }
-
-    .kolom:has(input:user-invalid) {
-      border-color: var(--accent);
-    }
-
-    .kolom input {
-      width: 100%;
-      padding: 20px 0 6px;
-      background: transparent;
-      outline: none;
-    }
-
-    .kolom input:disabled {
-      cursor: not-allowed;
-      opacity: .5;
-    }
-
-    .kolom label {
-      position: absolute;
-      left: 0;
-      top: 14px;
-      color: var(--muted);
-      pointer-events: none;
-      transition: top .2s, font-size .2s, color .2s;
-    }
-
-    .kolom input:focus+label,
-    .kolom input:not(:placeholder-shown)+label {
-      top: 4px;
-      font-size: 10px;
-      color: var(--accent);
-      font-weight: 600;
-    }
-
-    /* Pop-up Toast / Snackbar Gaya Android (Material 3) */
-    .android-toast {
-      position: fixed;
-      top: 16px;
-      left: 50%;
-      transform: translateX(-50%) translateY(-140%);
-      z-index: 9999;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      min-width: 280px;
-      max-width: calc(100vw - 32px);
-      padding: 12px 16px;
-      border-radius: 28px;
-      background: #1C1B1F;
-      color: #F4EFF4;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
-      font-size: 13px;
-      font-weight: 500;
-      opacity: 0;
-      transition: transform .35s cubic-bezier(.2, .9, .3, 1.15), opacity .25s ease;
-    }
-
-    .android-toast.tampil {
-      transform: translateX(-50%) translateY(0);
-      opacity: 1;
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-
-      *,
-      *::before,
-      *::after {
-        animation: none !important;
-        transition: none !important;
-      }
-
-      .layer {
-        translate: none;
-      }
-    }
-  </style>
+  <link rel="stylesheet" href="../assets/css/auth.css">
 </head>
 
-<body class="bg-canvas font-sans text-[13px] text-ink antialiased">
+<body class="min-h-[100dvh] bg-base text-ink antialiased selection:bg-primary selection:text-white">
 
   <?php if ($notif): ?>
-    <div id="androidToast" role="status" class="android-toast">
-      <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white">
-        <svg aria-hidden="true" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <div id="androidToast" role="status" aria-live="polite" class="fluent-toast">
+      <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-sm" style="background-color: var(--success-soft); color: var(--success-text);">
+        <svg aria-hidden="true" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
           <path d="m5 12 4 4L19 6" />
         </svg>
       </span>
       <span class="flex-1"><?= htmlspecialchars($notif['pesan'], ENT_QUOTES, 'UTF-8') ?></span>
-      <button type="button" onclick="tutupToast()" class="text-[11px] font-semibold text-orange-400 hover:text-orange-300">OK</button>
+      <button id="tutupToastBtn" type="button" class="rounded-sm px-2 py-1 text-xs font-semibold transition-colors hover:bg-subtle" style="color: var(--primary-text);">OK</button>
     </div>
   <?php endif; ?>
 
-  <svg aria-hidden="true" class="hidden">
-    <symbol id="gear" viewBox="0 0 100 100">
-      <g fill="none" stroke="currentColor">
-        <circle cx="50" cy="50" r="38" stroke-width="9" stroke-dasharray="7 7.92" />
-        <circle cx="50" cy="50" r="32" stroke-width="3" />
-        <circle cx="50" cy="50" r="10" stroke-width="3" />
-        <path d="M50 18v22M50 60v22M18 50h22M60 50h22" stroke-width="3" />
-      </g>
-    </symbol>
-  </svg>
-  <div class="grid min-h-screen grid-cols-1 grid-rows-[auto_1fr] lg:grid-cols-2 lg:grid-rows-1">
+  <!-- Split-Screen Layout (min-h-[100dvh], collapses below 768px) -->
+  <div class="grid min-h-[100dvh] grid-cols-1 md:grid-cols-12" style="z-index: var(--z-base);">
 
-    <aside class="relative isolate flex flex-col justify-between gap-8 overflow-hidden bg-ink px-6 py-6 text-white lg:px-12">
-      <div aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10">
-        <div class="layer absolute -bottom-20 -right-20" data-depth="18"><svg aria-hidden="true" class="h-80 w-80 animate-[spin_40s_linear_infinite] text-ink-soft">
-            <use href="#gear" />
-          </svg></div>
-        <div class="layer absolute right-16 top-24 hidden lg:block" data-depth="-30"><svg aria-hidden="true" class="h-16 w-16 animate-[spin_16s_linear_infinite_reverse] text-accent opacity-50">
-            <use href="#gear" />
-          </svg></div>
+    <!-- Left Brand Panel -->
+    <aside class="panel-brand flex flex-col justify-between gap-10 px-6 py-8 text-[#F2F2F2] md:col-span-5 lg:col-span-6 lg:px-14 lg:py-10">
+      <div class="auth-blob auth-blob-1" aria-hidden="true"></div>
+      <div class="auth-blob auth-blob-2" aria-hidden="true"></div>
+
+      <div class="relative flex items-center justify-between gap-4">
+        <a href="../../index.php" class="inline-flex items-center gap-2.5 self-start transition-opacity hover:opacity-90">
+          <span class="flex h-8 w-8 items-center justify-center rounded-sm bg-primary text-white">
+            <svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-3-3 2.5-2.5Z" />
+            </svg>
+          </span>
+          <span class="text-sm font-bold tracking-tight text-[#FFFFFF]">Mekanika</span>
+        </a>
+        <span class="rounded-sm border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-[11px] text-[#D4D4D4]">Portal Pelanggan</span>
       </div>
-      <a href="../../index.php" class="flex items-center gap-2 self-start">
-        <span class="flex h-7 w-7 items-center justify-center rounded bg-accent font-display text-sm font-bold">M</span>
-        <span class="font-display text-base font-bold">Mekanika</span>
-      </a>
-      <div>
-        <div class="naik mx-auto mb-2 max-w-[260px] lg:mx-0 lg:mb-8 lg:max-w-sm"><svg aria-hidden="true" viewBox="0 0 320 170" class="w-full max-w-sm">
-            <g class="kota" fill="#27272A">
-              <rect x="8" y="90" width="34" height="60" rx="3" />
-              <rect x="58" y="60" width="34" height="90" rx="3" />
-              <rect x="120" y="105" width="34" height="45" rx="3" />
-              <rect x="176" y="45" width="34" height="105" rx="3" />
-              <rect x="232" y="80" width="34" height="70" rx="3" />
-              <rect x="278" y="100" width="34" height="50" rx="3" />
-              <rect x="328" y="90" width="34" height="60" rx="3" />
-              <rect x="378" y="60" width="34" height="90" rx="3" />
-              <rect x="440" y="105" width="34" height="45" rx="3" />
-              <rect x="496" y="45" width="34" height="105" rx="3" />
-              <rect x="552" y="80" width="34" height="70" rx="3" />
-              <rect x="598" y="100" width="34" height="50" rx="3" />
-            </g>
-            <g class="angin" stroke="#C2410C" stroke-width="3" stroke-linecap="round">
-              <path d="M14 72h34M4 92h26M22 112h18" />
-            </g>
-            <g class="motor">
-              <g transform="translate(94 118)">
-                <circle r="27" fill="#18181B" stroke="#F5F4F0" stroke-width="7" />
-                <g class="putar" stroke="#F5F4F0" stroke-width="2">
-                  <path d="M0-23V23M-23 0H23M-16-16 16 16M-16 16 16-16" />
-                </g>
-                <circle r="5" fill="#C2410C" />
-              </g>
-              <g transform="translate(236 118)">
-                <circle r="27" fill="#18181B" stroke="#F5F4F0" stroke-width="7" />
-                <g class="putar" stroke="#F5F4F0" stroke-width="2">
-                  <path d="M0-23V23M-23 0H23M-16-16 16 16M-16 16 16-16" />
-                </g>
-                <circle r="5" fill="#C2410C" />
-              </g>
-              <g fill="none" stroke="#F5F4F0" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M94 118h52l20-24M236 118l-26-62h-18" />
-              </g>
-              <path d="M74 82q30-16 74-4l22 16h18l16-28h14l8 30-22 26h-54l-16-30z" fill="#C2410C" />
-              <path d="M80 74h62q10 0 8 9l-62 2z" fill="#F5F4F0" />
-              <circle cx="220" cy="66" r="6" fill="#F5F4F0" />
-            </g>
-            <path class="jalan" d="M-40 150H360" stroke="#F5F4F0" stroke-width="3" stroke-dasharray="24 16" />
-          </svg></div>
-        <div class="hidden lg:block">
-          <h2 class="naik max-w-sm font-display text-3xl font-bold leading-tight">Pantau motor Anda dari satu akun.</h2>
-          <p class="naik mt-3 max-w-sm text-zinc-300" style="--d:80ms">Masuk untuk memakai layanan pelanggan.</p>
-          <ul class="mt-6 space-y-3 text-xs">
-            <li class="naik flex items-center gap-2.5" style="--d:150ms"><span class="text-accent"><svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+
+      <div class="relative my-auto max-w-md space-y-5">
+        <div class="enter">
+          <h2 class="text-xl font-bold leading-snug tracking-tight text-[#FFFFFF] lg:text-2xl">
+            Pantau motor Anda dari satu akun.
+          </h2>
+          <p class="mt-2 text-xs leading-relaxed text-[#CCCCCC] sm:text-sm">
+            Masuk untuk mengatur jadwal servis, melihat progres pengerjaan, dan membuka nota digital kapan saja.
+          </p>
+        </div>
+
+        <!-- Layered Liquid Glass Preview Card -->
+        <div class="enter acrylic-dark hidden rounded-lg p-5 md:block" style="--d:80ms">
+          <div class="flex items-center justify-between border-b border-white/10 pb-3">
+            <span class="font-mono text-xs font-medium text-[#E0E0E0]">Ringkasan Akun</span>
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-[#10B981]/20 px-2.5 py-0.5 text-[11px] font-medium text-[#6EE7B7]">
+              <span class="h-1.5 w-1.5 rounded-full bg-[#34D399]"></span>
+              Aktif
+            </span>
+          </div>
+          <ul class="mt-3.5 space-y-2.5 text-xs text-[#E5E5E5] sm:text-sm">
+            <li class="flex items-center gap-3">
+              <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-sm bg-[#0066FF]/25 text-[#60A5FA]">
+                <svg aria-hidden="true" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="m5 12 4 4L19 6" />
-                </svg></span>Booking jadwal servis</li>
-            <li class="naik flex items-center gap-2.5" style="--d:250ms"><span class="text-accent"><svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                </svg>
+              </span>
+              <span>Booking jadwal servis</span>
+            </li>
+            <li class="flex items-center gap-3">
+              <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-sm bg-[#10B981]/20 text-[#6EE7B7]">
+                <svg aria-hidden="true" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="m5 12 4 4L19 6" />
-                </svg></span>Cek progres pengerjaan</li>
-            <li class="naik flex items-center gap-2.5" style="--d:350ms"><span class="text-accent"><svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                </svg>
+              </span>
+              <span>Cek progres pengerjaan</span>
+            </li>
+            <li class="flex items-center gap-3">
+              <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-sm bg-[#9333EA]/25 text-[#D8B4FE]">
+                <svg aria-hidden="true" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="m5 12 4 4L19 6" />
-                </svg></span>Lihat riwayat dan nota digital</li>
+                </svg>
+              </span>
+              <span>Lihat riwayat dan nota digital</span>
+            </li>
           </ul>
         </div>
       </div>
-      <p class="hidden text-[11px] text-zinc-400 lg:block">Senin sampai Sabtu, 08.00 sampai 17.00 WIB</p>
+
+      <p class="relative hidden font-mono text-xs text-[#B8B8B8] md:block">Senin sampai Sabtu &middot; 08.00–17.00 WIB</p>
     </aside>
 
-    <main class="flex min-w-0 items-center justify-center px-6 py-10">
-      <div class="naik w-full max-w-sm tiket <?= $error ? 'goyang' : '' ?>">
-        <div class="kepala flex items-start justify-between gap-4 px-6 py-5">
-          <div>
-            <h1 class="font-display text-xl font-bold tracking-tight">Masuk ke akun</h1>
-            <p class="mt-1 text-xs text-zinc-300">Gunakan nomor WhatsApp yang terdaftar.</p>
-          </div>
-          <svg aria-hidden="true" class="h-10 w-10 shrink-0 animate-[spin_12s_linear_infinite] text-accent">
-            <use href="#gear" />
+    <!-- Right Form Panel -->
+    <main class="panel-form relative flex min-w-0 flex-col items-center justify-center px-6 py-12 md:col-span-7 lg:col-span-6">
+      <!-- Top-right Utility Bar -->
+      <div class="absolute right-6 top-6 flex items-center gap-2" style="z-index: var(--z-nav);">
+        <button id="theme-toggle" type="button" aria-label="Ganti tema tampilan" title="Ganti tema terang atau gelap" class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-ink-secondary shadow-card transition-colors hover:border-line-strong hover:bg-subtle hover:text-ink">
+          <svg aria-hidden="true" class="icon-moon h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" />
           </svg>
+          <svg aria-hidden="true" class="icon-sun h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="enter fluent-card relative w-full max-w-[390px] overflow-hidden p-6 sm:p-7 <?= $error ? 'shake' : '' ?>" style="--d:100ms">
+        <!-- Shimmer bar saat submit -->
+        <div id="submitProgress" class="submit-progress" aria-hidden="true"></div>
+
+        <div>
+          <h1 class="text-xl font-bold tracking-tight text-ink">Masuk ke akun</h1>
+          <p class="mt-1 text-xs text-muted sm:text-sm">Gunakan nomor WhatsApp yang sudah terdaftar.</p>
         </div>
-        <div class="sobek" aria-hidden="true"></div>
-        <div class="px-6 pb-6 pt-2">
-          <?php if ($error): ?>
-            <p role="alert" class="mt-4 rounded-lg border border-accent bg-surface px-3 py-2 text-xs text-accent"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></p>
-          <?php endif; ?>
-          <form action="../../backend/config/auth.php" method="POST" class="mt-5 space-y-4">
-            <input type="hidden" name="csrf" value="<?= $_SESSION['csrf'] ?>">
-            <input type="hidden" name="aksi" value="login">
-            <div>
-              <div class="kolom flex items-center gap-3 px-3">
-                <span class="text-muted"><svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="7" y="2" width="10" height="20" rx="2" />
-                    <path d="M11 18h2" />
-                  </svg></span>
-                <div class="relative min-w-0 flex-1"><input id="whatsapp" name="whatsapp" type="tel" autocomplete="tel" inputmode="tel" pattern="(\+62|62|0)8[0-9]{7,12}" title="Contoh: 081234567890" maxlength="15" required placeholder=" " class="text-base sm:text-[13px]"><label for="whatsapp" class="text-xs">Nomor WhatsApp</label></div>
-              </div>
+
+        <?php if ($error): ?>
+          <div role="alert" class="mt-4 flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-xs sm:text-sm" style="background-color: var(--danger-soft); border-color: var(--danger); color: var(--danger-text);">
+            <svg aria-hidden="true" class="mt-0.5 h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 8v4M12 16h.01" />
+            </svg>
+            <span><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></span>
+          </div>
+        <?php endif; ?>
+
+        <form action="../../backend/user/auth.php" method="POST" class="mt-5 space-y-4">
+          <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['csrf'], ENT_QUOTES, 'UTF-8') ?>">
+          <input type="hidden" name="aksi" value="login">
+
+          <!-- WhatsApp Input (Label Above) -->
+          <div>
+            <label for="whatsapp" class="block text-xs font-medium text-ink sm:text-sm">Nomor WhatsApp</label>
+            <div class="relative mt-1.5">
+              <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted">
+                <svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="7" y="2" width="10" height="20" rx="2" />
+                  <path d="M11 18h2" />
+                </svg>
+              </span>
+              <input
+                id="whatsapp"
+                name="whatsapp"
+                type="tel"
+                autocomplete="tel"
+                inputmode="tel"
+                pattern="(\+62|62|0)8[0-9]{7,12}"
+                title="Contoh: 081234567890"
+                maxlength="15"
+                required
+                placeholder="081234567890"
+                class="fluent-input pl-10 font-mono text-xs sm:text-sm">
             </div>
-            <div>
-              <div class="kolom flex items-center gap-3 px-3">
-                <span class="text-muted"><svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="4" y="11" width="16" height="10" rx="2" />
-                    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-                  </svg></span>
-                <div class="relative min-w-0 flex-1"><input id="password" name="password" type="password" autocomplete="current-password" required placeholder=" " class="text-base sm:text-[13px]"><label for="password" class="text-xs">Kata sandi</label></div><button type="button" data-lihat="password" aria-pressed="false" class="shrink-0 text-[11px] font-semibold text-muted hover:text-accent active:scale-95">Lihat</button>
-              </div>
+            <p class="mt-1 text-[11px] text-muted">Format: 08xx atau +628xx</p>
+          </div>
+
+          <!-- Password Input (Label Above) -->
+          <div>
+            <label for="password" class="block text-xs font-medium text-ink sm:text-sm">Kata sandi</label>
+            <div class="relative mt-1.5">
+              <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted">
+                <svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="4" y="11" width="16" height="10" rx="2" />
+                  <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                </svg>
+              </span>
+              <input
+                id="password"
+                name="password"
+                type="password"
+                autocomplete="current-password"
+                required
+                placeholder="Masukkan kata sandi"
+                class="fluent-input pl-10 pr-16 text-xs sm:text-sm">
+              <button
+                type="button"
+                data-lihat="password"
+                aria-pressed="false"
+                aria-label="Tampilkan kata sandi"
+                class="absolute inset-y-1.5 right-1.5 inline-flex items-center rounded-md px-2.5 text-xs font-medium text-muted transition-colors hover:bg-subtle hover:text-ink">
+                Lihat
+              </button>
             </div>
-            <button type="submit" class="w-full rounded-[10px] border-2 border-ink bg-accent py-3 text-xs font-semibold text-white shadow-[4px_4px_0_var(--ink)] transition-[translate,box-shadow,background-color] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:bg-accent-hover hover:shadow-[6px_6px_0_var(--ink)] active:translate-x-1 active:translate-y-1 active:shadow-none disabled:opacity-60">Masuk</button>
-          </form>
-          <p class="mt-5 text-center text-xs text-muted">Belum punya akun? <a href="daftar.php" class="font-semibold text-accent hover:underline">Daftar</a></p>
-          <p class="mt-6 text-center text-[11px]"><a href="../../index.php" class="text-muted underline underline-offset-4 hover:text-accent">Kembali ke beranda</a></p>
+          </div>
+
+          <button type="submit" class="btn-primary">
+            <span id="submitLabel">Masuk</span>
+            <svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12h14M13 6l6 6-6 6" />
+            </svg>
+          </button>
+        </form>
+
+        <div class="mt-5 border-t border-line pt-4 text-center text-xs text-muted sm:text-sm">
+          Belum punya akun?
+          <a href="daftar.php" class="font-semibold hover:underline" style="color: var(--primary-text);">Daftar</a>
         </div>
       </div>
+
+      <p class="mt-5 text-center text-xs">
+        <a href="../../index.php" class="inline-flex items-center gap-1.5 text-muted transition-colors hover:text-ink">
+          <svg aria-hidden="true" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m15 18-6-6 6-6" />
+          </svg>
+          Kembali ke beranda
+        </a>
+      </p>
     </main>
   </div>
 
-  <script>
-    const toast = document.getElementById('androidToast');
-
-    function tutupToast() {
-      if (toast) toast.classList.remove('tampil');
-    }
-    if (toast) {
-      requestAnimationFrame(() => toast.classList.add('tampil'));
-      setTimeout(tutupToast, 4000);
-    }
-
-    (() => {
-      const form = document.querySelector('form'),
-        kirim = form.querySelector('[type=submit]');
-      form.addEventListener('submit', () => {
-        kirim.disabled = true;
-        kirim.textContent = 'Memproses...';
-      });
-      addEventListener('pageshow', e => {
-        if (e.persisted) location.reload();
-      });
-      document.querySelectorAll('[data-lihat]').forEach(b => b.addEventListener('click', () => {
-        const i = document.getElementById(b.dataset.lihat),
-          buka = i.type === 'password';
-        i.type = buka ? 'text' : 'password';
-        b.textContent = buka ? 'Tutup' : 'Lihat';
-        b.setAttribute('aria-pressed', buka);
-      }));
-      if (matchMedia('(hover: hover)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        addEventListener('pointermove', e => {
-          const x = e.clientX / innerWidth * 2 - 1,
-            y = e.clientY / innerHeight * 2 - 1;
-          document.querySelectorAll('.layer').forEach(l => {
-            l.style.setProperty('--px', x * l.dataset.depth + 'px');
-            l.style.setProperty('--py', y * l.dataset.depth + 'px');
-          });
-        }, {
-          passive: true
-        });
-      }
-    })();
-  </script>
+  <script src="../assets/js/auth.js" defer></script>
 </body>
 
 </html>

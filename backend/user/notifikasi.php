@@ -3,7 +3,7 @@
 session_start();
 header('Content-Type: application/json; charset=utf-8');
 
-require_once __DIR__ . '/database.php';
+require_once __DIR__ . '/../shared/database.php';
 
 if (empty($_SESSION['user_id'])) {
     http_response_code(401);

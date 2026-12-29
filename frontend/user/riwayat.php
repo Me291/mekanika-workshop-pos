@@ -1,28 +1,7 @@
 <?php
 // frontend/user/riwayat.php
-session_start();
-
-if (empty($_SESSION['user_id'])) {
-  header('Location: login.php');
-  exit;
-}
-
-$namaUser = $_SESSION['nama'] ?? 'Pelanggan';
-
-// Muat data & logika filter dari backend
-require_once __DIR__ . '/../../backend/api/riwayat.php';
-
-function e(?string $str): string
-{
-  return htmlspecialchars((string) $str, ENT_QUOTES, 'UTF-8');
-}
-
-function rupiah(int $angka): string
-{
-  return 'Rp' . number_format($angka, 0, ',', '.');
-}
-
-$adaFilter = ($q !== '' || $motorId > 0 || $dari !== '' || $sampai !== '');
+declare(strict_types=1);
+require_once __DIR__ . '/../../backend/user/riwayat_data.php';
 ?>
 <!DOCTYPE html>
 <html lang="id" class="scroll-smooth">
@@ -30,308 +9,244 @@ $adaFilter = ($q !== '' || $motorId > 0 || $dari !== '' || $sampai !== '');
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Riwayat Servis: Mekanika</title>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <title>Riwayat Servis — <?= e((string) ($cfgBengkel['nama_bengkel'] ?? 'Mekanika')) ?></title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem('mekanika-theme');
+        const prefersDark = matchMedia('(prefers-color-scheme: dark)').matches;
+        const theme = saved === 'dark' || saved === 'light' ? saved : (prefersDark ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+      document.documentElement.classList.add('js');
+    })();
+  </script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
       theme: {
+        screens: {
+          sm: '640px',
+          md: '768px',
+          lg: '1024px',
+          xl: '1280px'
+        },
         extend: {
-          colors: Object.fromEntries(['canvas', 'surface', 'ink', 'ink-soft', 'muted', 'line', 'accent', 'accent-hover'].map(n => [n, `var(--${n})`])),
+          colors: {
+            primary: 'var(--primary)',
+            'primary-hover': 'var(--primary-hover)',
+            secondary: 'var(--secondary)',
+            success: 'var(--success)',
+            purple: 'var(--purple)',
+            warning: 'var(--warning)',
+            danger: 'var(--danger)',
+            base: 'var(--surface-base)',
+            canvas: 'var(--surface-base)',
+            surface: 'var(--surface-card)',
+            subtle: 'var(--surface-subtle)',
+            ink: 'var(--text-primary)',
+            'ink-secondary': 'var(--text-secondary)',
+            muted: 'var(--text-muted)',
+            line: 'var(--border-subtle)',
+            'line-strong': 'var(--border-strong)',
+          },
           fontFamily: {
-            display: ['var(--font-display)'],
-            sans: ['var(--font-body)']
+            sans: ['Segoe UI', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          borderRadius: {
+            sm: '4px',
+            md: '8px',
+            lg: '12px'
+          },
+          boxShadow: {
+            card: 'var(--shadow-card)',
+            hover: 'var(--shadow-hover)'
           },
         }
       }
     };
   </script>
-  <style>
-    :root {
-      --canvas: #F5F4F0;
-      --surface: #FFFFFF;
-      --ink: #18181B;
-      --ink-soft: #27272A;
-      --muted: #52525B;
-      --line: #E4E4E0;
-      --accent: #C2410C;
-      --accent-hover: #9A3412;
-      --font-display: 'Space Grotesk', system-ui, sans-serif;
-      --font-body: 'Inter', system-ui, sans-serif;
-    }
-
-    html,
-    body {
-      overflow-x: clip;
-    }
-
-    :focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
-
-    dialog {
-      margin: auto;
-      width: min(28rem, calc(100% - 2rem));
-    }
-
-    dialog::backdrop {
-      background: rgb(24 24 27 / .6);
-    }
-
-    @media print {
-      body * {
-        visibility: hidden;
-      }
-
-      dialog[open],
-      dialog[open] * {
-        visibility: visible;
-      }
-
-      dialog[open] {
-        position: absolute;
-        inset: 0;
-        margin: 0 auto;
-        border: 0;
-        box-shadow: none;
-      }
-
-      .tanpa-cetak {
-        display: none !important;
-      }
-    }
-
-    .hero-riwayat {
-      background: radial-gradient(50rem 24rem at 90% 20%, rgb(194 65 12 / .26), transparent 65%), var(--ink);
-    }
-  </style>
+  <link rel="stylesheet" href="../assets/css/riwayat.css">
 </head>
 
-<body class="bg-canvas font-sans text-[13px] text-ink antialiased min-h-screen flex flex-col">
+<body class="flex min-h-[100dvh] flex-col bg-base text-ink antialiased selection:bg-primary selection:text-white">
+  <?php require_once __DIR__ . '/partials/navbar.php'; ?>
 
-  <!-- Header -->
-  <header class="sticky top-0 z-40 bg-ink text-white border-b border-zinc-800">
-    <nav class="mx-auto flex max-w-6xl items-center justify-between px-5 py-3">
-      <a href="dashboard.php" class="flex items-center gap-2">
-        <span class="flex h-7 w-7 items-center justify-center rounded bg-accent font-display text-sm font-bold">M</span>
-        <span class="font-display text-base font-bold">Mekanika</span>
-      </a>
-      <div class="hidden items-center gap-6 text-xs text-zinc-300 md:flex">
-        <a href="dashboard.php" class="hover:text-white">Beranda</a>
-        <a href="booking.php" class="hover:text-white">Booking</a>
-        <a href="riwayat.php" class="font-semibold text-white">Riwayat</a>
-        <a href="nota.php" class="hover:text-white">Nota</a>
-        <a href="profil.php" class="hover:text-white">Profil</a>
-      </div>
-      <div class="flex items-center gap-2">
-        <a href="dashboard.php" class="rounded-md border border-zinc-700 px-3 py-1.5 text-xs font-semibold hover:border-white md:hidden">Beranda</a>
-        <a href="../../backend/config/auth.php?aksi=logout" class="flex items-center gap-1.5 rounded-md border border-zinc-700 px-3.5 py-2 text-xs font-semibold hover:border-white">
-          <svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M10 4H4v16h6M15 8l4 4-4 4M19 12H9" />
-          </svg>
-          Keluar
-        </a>
-      </div>
-    </nav>
-  </header>
-
-  <!-- Hero & Ringkasan -->
-  <section class="hero-riwayat text-white py-10">
-    <div class="mx-auto max-w-6xl px-5">
+  <section class="hero-ambient border-b border-line pt-24 pb-10 text-[#F2F2F2] lg:pt-28">
+    <div class="container-fluent">
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <a href="dashboard.php" class="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-white mb-2">
+          <a href="dashboard.php" class="mb-2 inline-flex items-center gap-1.5 text-xs text-[#CCCCCC] transition-colors hover:text-[#FFFFFF]">
             <svg aria-hidden="true" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="m15 18-6-6 6-6" />
             </svg>
             Kembali ke Beranda
           </a>
-          <h1 class="font-display text-2xl sm:text-3xl font-bold tracking-tight">Riwayat Servis</h1>
-          <p class="mt-1 text-xs text-zinc-300">Seluruh catatan pengerjaan dan nota digital untuk akun <?= e($namaUser) ?>.</p>
+          <h1 class="text-2xl font-bold tracking-tight text-[#FFFFFF] sm:text-3xl">Riwayat Servis</h1>
+          <p class="mt-1 text-sm text-[#CCCCCC]">Seluruh catatan pengerjaan dan nota digital untuk akun <?= e($namaUser) ?>.</p>
         </div>
-        <a href="booking.php" class="rounded-md bg-accent px-4 py-2.5 text-xs font-semibold hover:bg-accent-hover">
-          + Booking servis baru
+        <a href="booking.php" class="btn-primary text-xs">
+          <svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          <span>Booking servis baru</span>
         </a>
       </div>
 
-      <dl class="mt-7 grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div class="rounded-xl border border-zinc-700/80 bg-white/5 backdrop-blur px-4 py-3.5">
-          <dt class="text-[11px] text-zinc-400">Total servis tampil</dt>
-          <dd class="mt-1 font-display text-2xl font-bold"><?= $totalServis ?></dd>
+      <dl class="mt-7 grid grid-cols-2 gap-4 lg:grid-cols-12">
+        <div class="col-span-2 rounded-lg border border-white/10 bg-white/5 p-4 lg:col-span-6">
+          <dt class="text-xs text-[#CCCCCC]">Total biaya servis</dt>
+          <dd class="mt-1 font-mono text-2xl font-bold tabular-nums text-[#60A5FA]"><?= rupiah($totalBiaya) ?></dd>
         </div>
-        <div class="rounded-xl border border-zinc-700/80 bg-white/5 backdrop-blur px-4 py-3.5">
-          <dt class="text-[11px] text-zinc-400">Total biaya servis</dt>
-          <dd class="mt-1 font-display text-2xl font-bold text-orange-400"><?= rupiah($totalBiaya) ?></dd>
+        <div class="rounded-lg border border-white/10 bg-white/5 p-4 lg:col-span-3">
+          <dt class="text-xs text-[#CCCCCC]">Total servis tampil</dt>
+          <dd class="mt-1 font-mono text-2xl font-bold tabular-nums text-[#FFFFFF]"><?= (int) $totalServis ?></dd>
         </div>
-        <div class="rounded-xl border border-zinc-700/80 bg-white/5 backdrop-blur px-4 py-3.5">
-          <dt class="text-[11px] text-zinc-400">Servis terakhir</dt>
-          <dd class="mt-1 font-display text-2xl font-bold"><?= $tglTerakhir ? date('d-m-Y', strtotime($tglTerakhir)) : '-' ?></dd>
+        <div class="rounded-lg border border-white/10 bg-white/5 p-4 lg:col-span-3">
+          <dt class="text-xs text-[#CCCCCC]">Servis terakhir</dt>
+          <dd class="mt-1 font-mono text-xl font-bold tabular-nums text-[#FFFFFF]"><?= $tglTerakhir ? date('d-m-Y', strtotime((string) $tglTerakhir)) : '-' ?></dd>
         </div>
       </dl>
     </div>
   </section>
 
-  <!-- Konten Utama -->
-  <main class="mx-auto w-full max-w-6xl flex-1 px-5 py-8 space-y-6">
-
-    <?php if ($errorDb): ?>
-      <div role="alert" class="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-xs text-red-800">
-        <?= e($errorDb) ?>
+  <main class="container-fluent flex-1 space-y-6 py-8" style="z-index: var(--z-base);">
+    <?php if (!empty($errorDb)): ?>
+      <div role="alert" class="rounded-lg border px-4 py-3 text-sm" style="background-color: var(--danger-soft); border-color: var(--danger); color: var(--danger-text);">
+        <?= e((string) $errorDb) ?>
       </div>
     <?php endif; ?>
 
-    <!-- Form Filter -->
-    <form method="GET" action="riwayat.php" class="rounded-2xl border border-line bg-surface p-4 sm:p-5">
-      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 items-end">
-        <div class="lg:col-span-2">
-          <label for="q" class="block text-[11px] font-semibold text-muted mb-1">Cari nota, layanan, atau plat</label>
-          <input id="q" name="q" type="text" value="<?= e($q) ?>" placeholder="Contoh: INV-003, oli, B 1234 XYZ"
-            class="w-full rounded-lg border border-line bg-canvas px-3 py-2 text-xs focus:border-accent">
+    <form method="GET" action="riwayat.php" class="fluent-card p-5">
+      <div class="grid items-end gap-4 md:grid-cols-12">
+        <div class="md:col-span-5">
+          <label for="q" class="block text-xs font-medium text-ink">Cari nota, layanan, atau plat</label>
+          <input id="q" name="q" type="text" value="<?= e($q) ?>" placeholder="Contoh: INV-003, oli, B 1234 XYZ" class="fluent-input mt-1.5 font-mono text-xs">
         </div>
-        <div>
-          <label for="motor" class="block text-[11px] font-semibold text-muted mb-1">Motor</label>
-          <select id="motor" name="motor" class="w-full rounded-lg border border-line bg-canvas px-3 py-2 text-xs focus:border-accent">
+        <div class="md:col-span-3">
+          <label for="motor" class="block text-xs font-medium text-ink">Motor</label>
+          <select id="motor" name="motor" class="fluent-input mt-1.5 text-xs">
             <option value="0">Semua motor</option>
             <?php foreach ($motors as $m): ?>
               <option value="<?= (int) $m['id'] ?>" <?= $motorId === (int) $m['id'] ? 'selected' : '' ?>>
-                <?= e($m['merk'] . ' ' . $m['tipe']) ?> (<?= e($m['plat_nomor']) ?>)
+                <?= e((string) $m['merk'] . ' ' . (string) $m['tipe']) ?> (<?= e((string) $m['plat_nomor']) ?>)
               </option>
             <?php endforeach; ?>
           </select>
         </div>
-        <div>
-          <label for="dari" class="block text-[11px] font-semibold text-muted mb-1">Dari tanggal</label>
-          <input id="dari" name="dari" type="date" value="<?= e($dari) ?>"
-            class="w-full rounded-lg border border-line bg-canvas px-3 py-2 text-xs focus:border-accent">
+        <div class="md:col-span-2">
+          <label for="dari" class="block text-xs font-medium text-ink">Dari tanggal</label>
+          <input id="dari" name="dari" type="date" value="<?= e($dari) ?>" class="fluent-input mt-1.5 font-mono text-xs">
         </div>
-        <div class="flex gap-2">
-          <button type="submit" class="flex-1 rounded-lg bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-accent transition-colors">
-            Filter
-          </button>
+        <div class="flex gap-2 md:col-span-2">
+          <button type="submit" class="btn-primary flex-1 px-4 py-2 text-xs">Filter</button>
           <?php if ($adaFilter): ?>
-            <a href="riwayat.php" class="rounded-lg border border-line px-3 py-2 text-xs font-semibold hover:border-ink">
-              Reset
-            </a>
+            <a href="riwayat.php" class="btn-ghost px-3 py-2 text-xs">Reset</a>
           <?php endif; ?>
         </div>
       </div>
     </form>
 
-    <!-- Daftar Riwayat -->
-    <?php if (empty($riwayatList)): ?>
-      <div class="rounded-2xl border border-line bg-surface p-10 text-center">
-        <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-canvas text-accent">
-          <svg aria-hidden="true" class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <?php if ($riwayatList === []): ?>
+      <div class="fluent-card p-12 text-center">
+        <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-md bg-subtle text-muted">
+          <svg aria-hidden="true" class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 3" />
           </svg>
+        </span>
+        <h2 class="mt-4 text-base font-semibold text-ink"><?= $adaFilter ? 'Tidak ada riwayat yang cocok' : 'Belum ada riwayat servis' ?></h2>
+        <p class="mt-1 text-sm text-muted"><?= $adaFilter ? 'Coba ubah kata kunci atau reset filter pencarian Anda.' : 'Setelah servis selesai dan dibayar, nota digital akan muncul di sini.' ?></p>
+        <div class="mt-5">
+          <?php if ($adaFilter): ?><a href="riwayat.php" class="btn-ghost">Reset filter</a><?php else: ?><a href="booking.php" class="btn-primary">Booking servis sekarang</a><?php endif; ?>
         </div>
-        <h2 class="mt-3 font-display text-base font-bold">
-          <?= $adaFilter ? 'Tidak ada riwayat yang cocok' : 'Belum ada riwayat servis' ?>
-        </h2>
-        <p class="mt-1 text-xs text-muted">
-          <?= $adaFilter ? 'Coba ubah kata kunci atau reset filter pencarian Anda.' : 'Setelah servis selesai dan dibayar, nota digital akan muncul di sini.' ?>
-        </p>
-        <?php if ($adaFilter): ?>
-          <a href="riwayat.php" class="mt-4 inline-block rounded-md border border-line px-4 py-2 text-xs font-semibold hover:border-ink">Reset filter</a>
-        <?php else: ?>
-          <a href="booking.php" class="mt-4 inline-block rounded-md bg-accent px-5 py-2.5 text-xs font-semibold text-white hover:bg-accent-hover">Booking servis sekarang</a>
-        <?php endif; ?>
       </div>
     <?php else: ?>
-      <div class="space-y-3">
+      <div class="space-y-3.5">
         <?php foreach ($riwayatList as $r): ?>
-          <article class="rounded-2xl border border-line bg-surface p-4 sm:p-5 flex flex-wrap items-center gap-4 hover:border-accent/60 transition-colors">
-            <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-ink text-white">
-              <svg aria-hidden="true" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <?php
+          $isLunas = (($r['status_bayar'] ?? '') === 'Lunas');
+          $kodeNota = (string) $r['kode_nota'];
+          $dialogId = 'nota-' . preg_replace('/[^A-Za-z0-9_-]/', '', $kodeNota);
+          ?>
+          <article class="fluent-card fluent-card-hover flex flex-wrap items-center gap-4 border-l-4 p-5" style="border-left-color: <?= $isLunas ? 'var(--success)' : 'var(--warning)' ?>;">
+            <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-subtle text-ink-secondary">
+              <svg aria-hidden="true" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2ZM9 8h6M9 12h6" />
               </svg>
             </div>
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="font-display text-xs font-bold text-accent"><?= e($r['kode_nota']) ?></span>
-                <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold <?= $r['status_bayar'] === 'Lunas' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800' ?>">
-                  <?= e($r['status_bayar']) ?>
-                </span>
-                <span class="text-[11px] text-muted">&bull; <?= date('d-m-Y', strtotime($r['tanggal_bayar'])) ?></span>
+                <span class="font-mono text-xs font-bold" style="color: var(--primary-text);"><?= e($kodeNota) ?></span>
+                <span class="badge <?= $isLunas ? 'badge-success' : 'badge-warning' ?>"><?= e((string) $r['status_bayar']) ?></span>
+                <span class="font-mono text-xs text-muted">&middot; <?= !empty($r['tanggal_bayar']) ? date('d-m-Y', strtotime((string) $r['tanggal_bayar'])) : 'Belum dibayar' ?></span>
               </div>
-              <h2 class="mt-1 font-display text-sm font-bold text-ink"><?= e($r['ringkasan_layanan']) ?></h2>
+              <h2 class="mt-1 text-sm font-semibold text-ink"><?= e((string) $r['ringkasan_layanan']) ?></h2>
               <p class="mt-0.5 text-xs text-muted">
-                <?= e($r['merk'] . ' ' . $r['tipe']) ?> &bull; <?= e($r['plat_nomor']) ?>
-                <?php if (!empty($r['nama_mekanik'])): ?>
-                  &bull; Mekanik: <?= e($r['nama_mekanik']) ?>
-                <?php endif; ?>
+                <?= e((string) $r['merk'] . ' ' . (string) $r['tipe']) ?> &middot; <span class="font-mono"><?= e((string) $r['plat_nomor']) ?></span>
+                <?php if (!empty($r['nama_mekanik'])): ?>&middot; Mekanik: <?= e((string) $r['nama_mekanik']) ?><?php endif; ?>
               </p>
             </div>
-            <div class="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end border-t sm:border-t-0 border-line pt-3 sm:pt-0">
-              <p class="font-display text-base font-bold text-ink"><?= rupiah((int) $r['total_biaya']) ?></p>
-              <button type="button" data-nota="<?= e($r['kode_nota']) ?>"
-                class="flex items-center gap-1.5 rounded-md border border-line bg-canvas px-3.5 py-2 text-xs font-semibold hover:border-ink hover:bg-surface">
-                <svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <div class="flex w-full items-center justify-between gap-4 border-t border-line pt-3 sm:w-auto sm:justify-end sm:border-t-0 sm:pt-0">
+              <p class="font-mono text-base font-bold tabular-nums text-ink"><?= rupiah((int) $r['total_biaya']) ?></p>
+              <button type="button" data-nota="<?= e($dialogId) ?>" class="btn-ghost px-3.5 py-2 text-xs">
+                <svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M7 8V3h10v5M7 17H4V8h16v9h-3M7 14h10v7H7Z" />
                 </svg>
-                Lihat Nota
+                <span>Lihat Nota</span>
               </button>
             </div>
           </article>
 
-          <!-- Modal Nota Digital -->
-          <dialog id="<?= e($r['kode_nota']) ?>" class="rounded-2xl border border-line bg-surface p-6 text-ink shadow-2xl">
+          <dialog id="<?= e($dialogId) ?>" class="p-6">
             <div class="flex items-start justify-between gap-3 border-b border-line pb-4">
               <div>
-                <p class="text-[11px] font-semibold text-accent">NOTA DIGITAL</p>
-                <h3 class="font-display text-lg font-bold"><?= e($r['kode_nota']) ?></h3>
-                <p class="mt-0.5 text-xs text-muted">Mekanika &bull; <?= date('d-m-Y', strtotime($r['tanggal_bayar'])) ?></p>
+                <p class="text-[11px] font-semibold tracking-wide uppercase" style="color: var(--primary-text);">Nota Digital</p>
+                <h3 class="mt-0.5 font-mono text-lg font-bold text-ink"><?= e($kodeNota) ?></h3>
+                <p class="mt-0.5 font-mono text-xs text-muted">Mekanika &middot; <?= !empty($r['tanggal_bayar']) ? date('d-m-Y', strtotime((string) $r['tanggal_bayar'])) : '-' ?></p>
               </div>
-              <span class="rounded-full px-2.5 py-1 text-[10px] font-semibold <?= $r['status_bayar'] === 'Lunas' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800' ?>">
-                <?= e($r['status_bayar']) ?>
-              </span>
+              <span class="badge <?= $isLunas ? 'badge-success' : 'badge-warning' ?>"><?= e((string) $r['status_bayar']) ?></span>
             </div>
 
-            <div class="mt-4 text-xs space-y-1 text-muted">
+            <div class="mt-4 space-y-1 text-xs text-muted">
               <p><strong class="text-ink">Pelanggan:</strong> <?= e($namaUser) ?></p>
-              <p><strong class="text-ink">Motor:</strong> <?= e($r['merk'] . ' ' . $r['tipe']) ?> (<?= e($r['plat_nomor']) ?>)</p>
-              <?php if (!empty($r['kode_booking'])): ?>
-                <p><strong class="text-ink">Kode Booking:</strong> <?= e($r['kode_booking']) ?></p>
-              <?php endif; ?>
-              <?php if (!empty($r['nama_mekanik'])): ?>
-                <p><strong class="text-ink">Mekanik:</strong> <?= e($r['nama_mekanik']) ?></p>
-              <?php endif; ?>
+              <p><strong class="text-ink">Motor:</strong> <?= e((string) $r['merk'] . ' ' . (string) $r['tipe']) ?> (<span class="font-mono"><?= e((string) $r['plat_nomor']) ?></span>)</p>
+              <?php if (!empty($r['kode_booking'])): ?><p><strong class="text-ink">Kode Booking:</strong> <span class="font-mono"><?= e((string) $r['kode_booking']) ?></span></p><?php endif; ?>
+              <?php if (!empty($r['nama_mekanik'])): ?><p><strong class="text-ink">Mekanik:</strong> <?= e((string) $r['nama_mekanik']) ?></p><?php endif; ?>
             </div>
 
-            <dl class="mt-4 text-xs border-t border-line pt-2">
+            <dl class="mt-4 border-t border-line pt-2 text-xs">
               <?php if (!empty($invoiceItems[(int) $r['id']])): ?>
                 <?php foreach ($invoiceItems[(int) $r['id']] as $item): ?>
-                  <div class="flex justify-between border-b border-line py-2">
-                    <dt><?= e($item['nama_item']) ?></dt>
-                    <dd class="font-medium"><?= rupiah((int) $item['harga']) ?></dd>
+                  <div class="flex justify-between gap-4 border-b border-line py-2">
+                    <dt class="text-ink-secondary"><?= e((string) $item['nama_item']) ?></dt>
+                    <dd class="font-mono font-medium text-ink"><?= rupiah((int) $item['harga']) ?></dd>
                   </div>
                 <?php endforeach; ?>
               <?php else: ?>
-                <div class="flex justify-between border-b border-line py-2">
-                  <dt><?= e($r['ringkasan_layanan']) ?></dt>
-                  <dd class="font-medium"><?= rupiah((int) $r['total_biaya']) ?></dd>
+                <div class="flex justify-between gap-4 border-b border-line py-2">
+                  <dt class="text-ink-secondary"><?= e((string) $r['ringkasan_layanan']) ?></dt>
+                  <dd class="font-mono font-medium text-ink"><?= rupiah((int) $r['total_biaya']) ?></dd>
                 </div>
               <?php endif; ?>
-              <div class="flex justify-between pt-3 text-sm font-bold">
-                <dt>Total</dt>
-                <dd class="text-accent"><?= rupiah((int) $r['total_biaya']) ?></dd>
+              <div class="flex items-center justify-between pt-3 text-sm font-bold">
+                <dt class="text-ink">Total</dt>
+                <dd class="font-mono text-base" style="color: var(--primary-text);"><?= rupiah((int) $r['total_biaya']) ?></dd>
               </div>
             </dl>
 
             <?php if (!empty($r['catatan_mekanik'])): ?>
-              <p class="mt-4 rounded-lg bg-canvas p-3 text-[11px] text-muted">
-                <strong class="text-ink">Catatan mekanik:</strong> <?= e($r['catatan_mekanik']) ?>
-              </p>
+              <p class="mt-4 rounded-md border border-line bg-subtle p-3 text-xs text-ink-secondary"><strong class="font-semibold text-ink">Catatan mekanik:</strong> <?= e((string) $r['catatan_mekanik']) ?></p>
             <?php endif; ?>
 
-            <div class="tanpa-cetak mt-5 flex gap-2 text-xs font-semibold">
-              <button type="button" onclick="window.print()" class="flex-1 rounded-md bg-accent px-4 py-2.5 text-white hover:bg-accent-hover">
-                Cetak / simpan PDF
-              </button>
-              <button type="button" onclick="this.closest('dialog').close()" class="rounded-md border border-line px-4 py-2.5 hover:border-ink">
-                Tutup
-              </button>
+            <div class="tanpa-cetak mt-5 flex gap-2.5">
+              <button type="button" class="btn-cetak-nota btn-primary flex-1 text-xs">Cetak / simpan PDF</button>
+              <button type="button" data-tutup-nota class="btn-ghost px-4 text-xs">Tutup</button>
             </div>
           </dialog>
         <?php endforeach; ?>
@@ -339,24 +254,14 @@ $adaFilter = ($q !== '' || $motorId > 0 || $dari !== '' || $sampai !== '');
     <?php endif; ?>
   </main>
 
-  <script>
-    document.querySelectorAll('[data-nota]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const dlg = document.getElementById(btn.dataset.nota);
-        if (dlg) dlg.showModal();
-      });
-    });
+  <footer class="tanpa-cetak border-t border-line bg-surface py-6 text-xs text-muted">
+    <div class="container-fluent flex flex-wrap items-center justify-between gap-4">
+      <span>&copy; <?= date('Y') ?> <strong class="text-ink">Mekanika</strong> &middot; Riwayat Servis</span>
+      <a href="dashboard.php" class="hover:text-ink">Kembali ke Beranda</a>
+    </div>
+  </footer>
 
-    // Tutup modal saat klik area backdrop di luar kotak dialog
-    document.querySelectorAll('dialog').forEach(dlg => {
-      dlg.addEventListener('click', e => {
-        const rect = dlg.getBoundingClientRect();
-        const diDalam = e.clientX >= rect.left && e.clientX <= rect.right &&
-          e.clientY >= rect.top && e.clientY <= rect.bottom;
-        if (!diDalam) dlg.close();
-      });
-    });
-  </script>
+  <script src="../assets/js/riwayat.js" defer></script>
 </body>
 
 </html>

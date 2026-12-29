@@ -1,7 +1,7 @@
 <?php
 // backend/auth.php
 session_start();
-require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../shared/database.php';
 
 // Hanya terima POST untuk daftar & login (logout boleh GET/POST)
 $aksi = $_POST['aksi'] ?? $_GET['aksi'] ?? '';
